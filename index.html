@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI火种车全员双轮复盘系统</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap'); 
+
+        :root {
+            --bg-dark: #0A142A; --bg-card: rgba(13, 23, 41, 0.85);
+            --neon-blue: #00E5FF; --neon-purple: #C800FF;
+            --neon-green: #39FF14; --neon-orange: #FF8C00;
+            --neon-red: #FF3333; --text-light: #E0F7FA;
+            --text-dimmed: #80DEEA; --border-tech: #0077B6;
+            --overlay-bg: rgba(0, 0, 0, 0.9);
+            --self-compass-border: var(--neon-purple); --self-compass-center: #8A2BE2;
+            --team-compass-border: var(--neon-green); --team-compass-center: #228B22;
+        }
+
+        body { font-family: 'Noto Sans SC', sans-serif; margin: 0; padding: 20px; background-color: var(--bg-dark); color: var(--text-light); display: flex; flex-direction: column; align-items: center; min-height: 100vh; overflow-x: hidden; position: relative; }
+
+        #custom-background { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-position: center center; background-repeat: no-repeat; opacity: 0.6; z-index: -2; transition: background-image 0.5s ease; }
+        body::before { content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10, 20, 42, 0.6); z-index: -1; }
+
+        .top-controls { display: flex; gap: 15px; margin-bottom: 20px; z-index: 10; }
+        .action-btn { color: var(--text-light); border: none; padding: 8px 15px; border-radius: 5px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
+        #uploadButton { background: linear-gradient(45deg, var(--neon-purple), var(--neon-orange)); box-shadow: 0 0 8px var(--neon-purple); }
+        #changeDateButton { background: linear-gradient(45deg, var(--neon-blue), var(--neon-green)); color: #000; box-shadow: 0 0 8px var(--neon-blue); }
+        .action-btn:hover { transform: translateY(-2px); filter: brightness(1.2); }
+        #bgFileInput { display: none; }
+
+        h1 { color: var(--neon-blue); font-size: 2.5em; margin: 0 0 10px 0; text-shadow: 0 0 15px var(--neon-blue); font-weight: 700; text-align: center; }
+        .info-bar { font-size: 1.1em; color: var(--neon-green); text-shadow: 0 0 8px var(--neon-green); margin-bottom: 30px; }
+
+        /* 导航栏样式 */
+        .nav-tabs { display: flex; gap: 15px; margin-bottom: 30px; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 10px; border: 1px solid var(--border-tech); flex-wrap: wrap; justify-content: center;}
+        .nav-tab { background: transparent; color: var(--text-dimmed); border: 1px solid transparent; padding: 10px 25px; border-radius: 8px; font-size: 1.1em; font-weight: bold; cursor: pointer; transition: all 0.3s; }
+        .nav-tab:hover { color: var(--text-light); border-color: rgba(0,229,255,0.5); }
+        .nav-tab.active { background: rgba(0,229,255,0.2); color: var(--neon-blue); border-color: var(--neon-blue); box-shadow: 0 0 15px rgba(0,229,255,0.3); }
+
+        /* 页面容器 */
+        .page-content { display: none; width: 100%; max-width: 1200px; animation: fadeIn 0.4s ease; }
+        .page-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 子页面：分析布局 */
+        .analysis-layout { display: flex; gap: 30px; align-items: flex-start; flex-wrap: wrap; }
+        .analysis-left { flex: 1; min-width: 350px; background: var(--bg-card); padding: 30px; border-radius: 15px; border: 1px solid var(--border-tech); display: flex; flex-direction: column; align-items: center; }
+        .analysis-right { flex: 1.2; min-width: 400px; display: flex; flex-direction: column; gap: 20px; }
+
+        /* 维度说明卡片 */
+        .desc-box { margin-top: 30px; width: 100%; background: rgba(0,0,0,0.4); padding: 15px; border-radius: 10px; border-left: 4px solid var(--neon-blue); font-size: 0.9em; line-height: 1.6; }
+        .desc-box p { margin: 5px 0; }
+        .desc-box span { color: var(--neon-orange); font-weight: bold; }
+
+        /* 数据表格与面板 */
+        .data-panel { background: var(--bg-card); padding: 25px; border-radius: 15px; border: 1px solid var(--border-tech); box-shadow: 0 0 20px rgba(0, 0, 0, 0.5); }
+        .data-panel h3 { margin-top: 0; color: var(--neon-green); border-bottom: 1px solid rgba(57, 255, 20, 0.3); padding-bottom: 10px; }
+        .stats-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.95em; }
+        .stats-table th, .stats-table td { padding: 12px 8px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .stats-table th { color: var(--neon-blue); font-weight: normal; }
+        .stats-table tr:hover { background: rgba(255,255,255,0.05); }
+        .highlight-max { color: var(--neon-green); font-weight: bold; }
+        .highlight-min { color: var(--neon-red); font-weight: bold; }
+        .highlight-avg { color: var(--neon-orange); font-weight: bold; font-size: 1.1em;}
+
+        /* AI分析反馈框 */
+        .feedback-box { width: 100%; background: rgba(0,0,0,0.4); border: 1px solid var(--border-tech); padding: 15px; border-radius: 10px; font-size: 0.95em; line-height: 1.6; }
+        .feedback-box p { margin: 8px 0; }
+        .feedback-box span.high { color: var(--neon-green); font-weight: bold; }
+        .feedback-box span.mid { color: var(--neon-orange); font-weight: bold; }
+        .feedback-box span.low { color: var(--neon-red); font-weight: bold; }
+
+        .textarea-box { width: 100%; height: 180px; background: rgba(0,0,0,0.5); border: 1px solid var(--border-tech); color: var(--text-light); padding: 15px; border-radius: 10px; font-family: inherit; font-size: 1em; line-height: 1.5; resize: vertical; box-sizing: border-box; }
+        .textarea-box:focus { outline: none; border-color: var(--neon-purple); box-shadow: 0 0 10px rgba(200, 0, 255, 0.3); }
+
+        /* 打分卡片原有样式保留 */
+        #reviewers-list { display: flex; flex-direction: column; gap: 40px; }
+        .member-card { display: flex; flex-direction: column; align-items: center; padding: 20px 30px; background-color: var(--bg-card); border-radius: 15px; box-shadow: 0 0 25px rgba(0, 229, 255, 0.1); border: 1px solid var(--border-tech); position: relative; overflow: hidden; }
+        .member-card::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: linear-gradient(to bottom, var(--neon-purple), var(--neon-green)); }
+        .card-top-bar { width: 100%; display: flex; justify-content: space-between; margin-bottom: 15px; border-bottom: 1px solid rgba(0, 229, 255, 0.3); padding-bottom: 10px;}
+        .card-info-text { font-size: 0.9em; color: var(--text-dimmed); font-family: monospace; }
+        .member-header { display: flex; align-items: center; margin-bottom: 20px; }
+        .nickname-input { padding: 8px 15px; border: 1px solid var(--neon-blue); background: rgba(0,0,0,0.5); color: #fff; border-radius: 5px; font-size: 1.2em; width: 150px; text-align: center; }
+        .compass-pair-container { display: flex; justify-content: space-around; width: 100%; flex-wrap: wrap; gap: 20px; }
+        .compass-wrapper { display: flex; flex-direction: column; align-items: center; }
+        .compass-wrapper h3 { font-size: 1.2em; margin-bottom: 15px; }
+        .title-self { color: var(--neon-purple); } .title-team { color: var(--neon-green); }
+        .compass-container { position: relative; width: 280px; height: 280px; border-radius: 50%; border: 3px solid; background-color: #1A344F; }
+        .compass-container.self-compass { border-color: var(--self-compass-border); }
+        .compass-container.team-compass { border-color: var(--team-compass-border); }
+        .compass-svg { width: 100%; height: 100%; }
+        .sector-base { fill: transparent; cursor: pointer; transform-origin: 140px 140px; transform-box: view-box; }
+        .sector-fill { pointer-events: none; transform-origin: 140px 140px; transform-box: view-box; transition: transform 0.4s ease; opacity: 0.85; }
+        .sector-base:hover + .sector-fill { filter: brightness(1.5); opacity: 1; }
+        .divider-line { position: absolute; width: 2px; height: 50%; background: rgba(255,255,255,0.2); transform-origin: 50% 100%; top: 0; left: calc(50% - 1px); pointer-events: none; z-index: 6;}
+        .center-circle { position: absolute; width: 60px; height: 60px; border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 15; pointer-events: none;}
+        .compass-container.self-compass .center-circle { background-color: var(--self-compass-center); }
+        .compass-container.team-compass .center-circle { background-color: var(--team-compass-center); }
+        .sector-label { position: absolute; text-align: center; pointer-events: none; font-size: 0.8em; font-weight: bold; color: var(--text-light); z-index: 20; }
+        .score-display { display:block; font-size: 0.85em; color: #000; background: var(--neon-blue); border-radius: 8px; padding: 1px 5px; margin-top: 2px;}
+
+        /* 模态框 */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--overlay-bg); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; visibility: hidden; transition: 0.3s; backdrop-filter: blur(5px); }
+        .modal-overlay.visible { opacity: 1; visibility: visible; }
+        .modal-content { background: rgba(26, 52, 79, 0.95); border: 2px solid var(--neon-blue); padding: 30px; border-radius: 15px; width: 400px; text-align: center; }
+        .modal-content h2 { color: var(--neon-purple); margin-top:0; }
+        .modal-score-large { font-size: 3em; color: var(--neon-blue); font-weight: bold; }
+        .modal-content input[type="range"] { width: 90%; margin: 20px 0; accent-color: var(--neon-green); }
+        .modal-content button { background: linear-gradient(45deg, var(--neon-blue), var(--neon-green)); border: none; padding: 10px 30px; border-radius: 5px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div id="custom-background"></div>
+
+    <div class="top-controls">
+        <input type="file" id="bgFileInput" accept="image/*" onchange="handleFileSelect()">
+        <button id="uploadButton" class="action-btn" onclick="triggerFileSelect()">上传背景图</button>
+        <button id="changeDateButton" class="action-btn" onclick="changeDate()">修改日期</button>
+    </div>
+
+    <h1 id="mainTitle">AI火种车 2026年3月24日 关照轮</h1>
+    <div class="info-bar"><span id="dateTimeDisplay"></span></div>
+
+    <div class="nav-tabs">
+        <button class="nav-tab active" onclick="switchTab('page-scoring', this)">1. 全员打分录入</button>
+        <button class="nav-tab" onclick="switchTab('page-personal', this)">2. 个人反思分析</button>
+        <button class="nav-tab" onclick="switchTab('page-team', this)">3. 团队观感分析</button>
+        <button class="nav-tab" onclick="switchTab('page-actions', this)">4. 行动与推进事项</button>
+    </div>
+
+    <div id="page-scoring" class="page-content active">
+        <div id="reviewers-list"></div>
+    </div>
+
+    <div id="page-personal" class="page-content">
+        <div class="analysis-layout">
+            <div class="analysis-left">
+                <h2 style="color:var(--neon-purple); margin-top:0;">💡 个人反思 (团队平均分罗盘)</h2>
+                <div id="avg-self-compass" class="compass-container self-compass"></div>
+                <div class="desc-box" id="self-desc-box"></div>
+            </div>
+            <div class="analysis-right">
+                <div class="data-panel">
+                    <h3>📊 数据极值与均值分析</h3>
+                    <table class="stats-table" id="self-stats-table">
+                        <thead><tr><th>维度</th><th>平均分</th><th>最高分</th><th>最低分</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="data-panel">
+                    <h3>🤖 综合状态评估 (AI自动生成)</h3>
+                    <div id="self-auto-feedback" class="feedback-box">暂无数据...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-team" class="page-content">
+        <div class="analysis-layout">
+            <div class="analysis-left">
+                <h2 style="color:var(--neon-green); margin-top:0;">🧭 团队观感 (团队平均分罗盘)</h2>
+                <div id="avg-team-compass" class="compass-container team-compass"></div>
+                <div class="desc-box" id="team-desc-box"></div>
+            </div>
+            <div class="analysis-right">
+                <div class="data-panel">
+                    <h3>📊 数据极值与均值分析</h3>
+                    <table class="stats-table" id="team-stats-table">
+                        <thead><tr><th>维度</th><th>平均分</th><th>最高分</th><th>最低分</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="data-panel">
+                    <h3>🤖 综合状态评估 (AI自动生成)</h3>
+                    <div id="team-auto-feedback" class="feedback-box">暂无数据...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-actions" class="page-content">
+        <div class="data-panel" style="max-width: 800px; margin: 0 auto; text-align: center;">
+            <h2 style="color:var(--neon-orange); margin-top:0;">🚀 明日继续推动的事项 (Action Items)</h2>
+            <p style="color:var(--text-dimmed); margin-bottom: 20px;">基于今晚的复盘数据与共识，列出具体的执行动作。</p>
+            <textarea id="action-items-text" class="textarea-box" style="height: 300px; font-size: 1.1em; text-align: left;" placeholder="1. 针对最高优先级的风险...
+2. 明天行程物流的调整（大巴与货车配合）...
+3. 课程执行上的补位安排..."></textarea>
+
+            <button class="action-btn" style="background: linear-gradient(45deg, var(--neon-orange), var(--neon-red)); margin-top: 25px; font-size: 1.2em; padding: 12px 35px; box-shadow: 0 0 15px rgba(255, 140, 0, 0.5);" onclick="copyActionItems()">📋 一键复制到群聊</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="score-modal">
+        <div class="modal-content">
+            <h2 id="modalTitle"></h2>
+            <p id="modalDescription" style="color:#80DEEA; font-size:0.9em;"></p>
+            <div class="modal-score-large"><span id="scoreValue">5</span> 分</div>
+            <input type="range" id="scoreRange" min="0" max="10" value="5">
+            <button onclick="submitScore()">确认</button>
+        </div>
+    </div>
+
+    <script>
+        let currentDateString = "2026年3月24日";
+        let currentReviewerIndex = null; let currentCompassType = null; let currentDimensionId = null;
+
+        // 飞书API配置
+        const FEISHU_CONFIG = {
+            appId: 'cli_a94d4c44c5b8dbb4', // 飞书应用App ID
+            appSecret: 'Rd2nPO5RxzTd6VTDh2zG8cKghaxCOkDv', // 飞书应用App Secret
+            tables: {
+                self: {
+                    tableId: 'tbl4r9T1FBRSl1lj', // 个人自评表Table ID
+                    viewId: 'vewP5dZb6m' // 个人自评表View ID
+                },
+                team: {
+                    tableId: 'tblvOOAoqpUIh6Cv', // 团队观感表Table ID
+                    viewId: 'vewuzvwClT' // 团队观感表View ID
+                }
+            }
+        };
+        let accessToken = null;
+        let tokenExpireTime = 0;
+
+        const COMPASS_SIZE = 280; const CENTER = 140; const RADIUS = 136; const LABEL_DISTANCE = 90;
+        const SELF_COLORS = ['#FF6347', '#FFD700', '#32CD32', '#1E90FF', '#BA55D3', '#FF4500', '#00CED1'];
+        const TEAM_COLORS = ['#4169E1', '#7CFC00', '#FF69B4', '#00BFFF', '#ADFF2F', '#DA70D6', '#FFA07A'];
+        const reviewerNames = ["杨义莲", "韩薇娜", "孙可一", "盛娇麒", "李明", "张超", "李超杰", "宋鹏", "夏小绕"];
+
+        const selfDimensions = [
+            { id: 'z_zyjsjf', name: '专业角色交付', description: '我是否尽职尽责地完成了我的教学/宣发/后勤等核心任务？' },
+            { id: 'z_sjqyxl', name: '时间契约履行', description: '我是否尊重团队的时间表？有没有因为我个人原因导致集体等待？' },
+            { id: 'z_dwxyxgd', name: '对外言行敏感度', description: '我的言语和行为是否充分考虑了外部人员的感受和立场？' },
+            { id: 'z_zysld', name: '资源自驱力', description: '我是否主动解决了自己角色范围内的困难？' },
+            { id: 'z_xysgl', name: '情绪与压力管理', description: '在困难下，我是否有效控制了情绪，没有给团队添麻烦？' },
+            { id: 'z_jbwy', name: '积极补位意愿', description: '在非职责范围内，我是否主动支持了队友？' },
+            { id: 'z_grdldz', name: '个人电量值', description: '此刻，我的身体和精神状态还剩百分之几？' }
+        ];
+
+        const teamDimensions = [
+            { id: 't_mbgsxsd', name: '目标感知清晰', description: '我们是否始终清晰地知道这次支教的核心目标是什么？' },
+            { id: 't_jcyjxl', name: '决策对齐效率', description: '团队是否能快速达成一致？' },
+            { id: 't_hqbzwd', name: '后勤保障稳定', description: '住宿、交通、物资是否平稳？流程是否顺畅？' },
+            { id: 't_qzfwy', name: '风险前置意识', description: '行动前，我们有没有充分讨论可能发生的负面风险？' },
+            { id: 't_xxlzzmd', name: '信息流转透明', description: '重要信息是否及时传递给了所有人？' },
+            { id: 't_whbrx', name: '文化包容性', description: '团队是否欢迎不同的声音？' },
+            { id: 't_xzmxxd', name: '协作默契信任', description: '遇到问题时是否愿意相信队友的专业判断？' }
+        ];
+
+        const reviewers = [];
+
+        window.onload = () => {
+            reviewerNames.forEach((name, index) => {
+                reviewers.push({
+                    id: index, nickname: name,
+                    selfData: JSON.parse(JSON.stringify(selfDimensions.map((d, i) => ({ ...d, score: 0, color: SELF_COLORS[i] })))),
+                    teamData: JSON.parse(JSON.stringify(teamDimensions.map((d, i) => ({ ...d, score: 0, color: TEAM_COLORS[i] }))))
+                });
+            });
+            renderReviewersList();
+            updateDateTime(); setInterval(updateDateTime, 1000);
+            renderDimensionDescriptions();
+            addUploadButton();
+        };
+
+        function updateDateTime() {
+            const timeString = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+            document.getElementById('dateTimeDisplay').innerText = `${currentDateString} ${timeString}`;
+        }
+        function changeDate() {
+            const newDate = prompt("请输入新的复盘日期：", currentDateString);
+            if (newDate && newDate.trim()) {
+                currentDateString = newDate.trim();
+                document.getElementById('mainTitle').innerText = `AI火种车 ${currentDateString} 关照轮`;
+                document.querySelectorAll('.card-info-text').forEach(el => el.innerHTML = `${currentDateString} AI火种车复盘`);
+            }
+        }
+        function triggerFileSelect() { document.getElementById('bgFileInput').click(); }
+        function handleFileSelect() {
+            const file = document.getElementById('bgFileInput').files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = e => document.getElementById('custom-background').style.backgroundImage = `url('${e.target.result}')`;
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function switchTab(pageId, btnElement) {
+            document.querySelectorAll('.nav-tab').forEach(btn => btn.classList.remove('active'));
+            btnElement.classList.add('active');
+            document.querySelectorAll('.page-content').forEach(page => page.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+
+            if(pageId === 'page-personal') renderAnalysisPage('self');
+            if(pageId === 'page-team') renderAnalysisPage('team');
+        }
+
+        function calculateStats(type) {
+            const dims = type === 'self' ? selfDimensions : teamDimensions;
+            let stats = [];
+
+            dims.forEach((dim, index) => {
+                let validEntries = [];
+                reviewers.forEach(r => {
+                    const data = type === 'self' ? r.selfData : r.teamData;
+                    if(data[index].score > 0) {
+                        validEntries.push({ score: data[index].score, name: r.nickname });
+                    }
+                });
+
+                if (validEntries.length === 0) {
+                    stats.push({ name: dim.name, avg: 0, maxStr: '-', minStr: '-', color: type==='self'? SELF_COLORS[index] : TEAM_COLORS[index] });
+                    return;
+                }
+
+                const scores = validEntries.map(e => e.score);
+                const avg = (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1);
+                const max = Math.max(...scores);
+                const min = Math.min(...scores);
+
+                let maxStr = ""; let minStr = "";
+                if (max === min && validEntries.length > 1) {
+                    maxStr = `${max} (全员一致)`;
+                    minStr = `${min} (全员一致)`;
+                } else {
+                    const maxNames = validEntries.filter(e => e.score === max).map(e => e.name).join(', ');
+                    const minNames = validEntries.filter(e => e.score === min).map(e => e.name).join(', ');
+                    maxStr = `${max}<br><span style="font-size:0.8em; color:#bbb">(${maxNames})</span>`;
+                    minStr = `${min}<br><span style="font-size:0.8em; color:#bbb">(${minNames})</span>`;
+                }
+
+                stats.push({ name: dim.name, avg: parseFloat(avg), maxStr: maxStr, minStr: minStr, color: type==='self'? SELF_COLORS[index] : TEAM_COLORS[index] });
+            });
+            return stats;
+        }
+
+        function generateFeedback(stats, type) {
+            const validStats = stats.filter(s => s.avg > 0);
+            if(validStats.length === 0) return "暂未收到打分数据，请先在【全员打分录入】完成填写。";
+
+            const overallAvg = (validStats.reduce((sum, s) => sum + s.avg, 0) / validStats.length).toFixed(1);
+            let healthLevel = ""; let evaluationText = "";
+
+            validStats.sort((a, b) => b.avg - a.avg);
+            const topDim = validStats[0];
+            const bottomDim = validStats[validStats.length - 1];
+
+            if (overallAvg >= 8.5) {
+                healthLevel = `<span class="high">极佳 (Level 1)</span>`;
+                evaluationText = type === 'self'
+                    ? `整体状态非常饱满！大家在个人角色和情绪管理上都表现出了极高的水准。继续保持这份热情！`
+                    : `团队处于高度协同状态！目标一致，默契度极高，大巴和货车双车并行的复杂路况下依然能保持这种平稳，非常难得。`;
+            } else if (overallAvg >= 7.0) {
+                healthLevel = `<span class="high">良好 (Level 2)</span>`;
+                evaluationText = type === 'self'
+                    ? `整体状态平稳。大家基本能掌控自己的工作节奏，但在疲劳度或部分细节上可能有些消耗，需要相互留意提醒。`
+                    : `团队协作顺畅，基本达成共识。但在大巴和货车的配合、或外部沟通上可能存在微小的信息差，通过今晚的对齐可以快速解决。`;
+            } else if (overallAvg >= 5.5) {
+                healthLevel = `<span class="mid">需关注 (Level 3)</span>`;
+                evaluationText = type === 'self'
+                    ? `部分成员状态出现明显波动，可能是长途奔波导致疲劳值积压，或者遇到了交付困难。建议相互体谅，主动上前补位。`
+                    : `团队在某些关键维度出现了分歧！需要重点审视是否出现了目标模糊、后勤隐患或情绪上的对立。`;
+            } else {
+                healthLevel = `<span class="low">预警 (Level 4)</span>`;
+                evaluationText = type === 'self'
+                    ? `状态面临严峻挑战！多名成员电量见底或压力过载。今晚的核心不是复盘业务，而是关照大家的情绪和身体健康！`
+                    : `团队协作出现严重卡点！急需停下来，坦诚布公地解决信任、决策或执行层面的根本问题，避免明天行程受阻。`;
+            }
+
+            const titleStr = type === 'self' ? '个人综合健康度' : '团队综合健康度';
+            return `                <p>📊 <strong>${titleStr}：</strong> <span style="font-size:1.2em;">${overallAvg}</span> 分 （当前评级：${healthLevel}）</p>                <p>📈 <strong>优势共识：</strong> 打分最高的是「<span class="high">${topDim.name}</span>」（${topDim.avg}分），这是咱们稳固的基本盘。</p>                <p>📉 <strong>潜在短板：</strong> 当前较弱的是「<span class="low">${bottomDim.name}</span>」（${bottomDim.avg}分），如果跨度大，说明大家体感不一，建议作为明天的<strong>重点关注事项</strong>。</p>                <hr style="border:0; border-top:1px solid rgba(255,255,255,0.2); margin:15px 0;">                <p>💡 <strong>诊断建议：</strong> ${evaluationText}</p>            `;
+        }
+
+        function renderDimensionDescriptions() {
+            let selfHtml = ""; selfDimensions.forEach(d => selfHtml += `<p><span>[${d.name}]</span>：${d.description}</p>`);
+            document.getElementById('self-desc-box').innerHTML = selfHtml;
+            let teamHtml = ""; teamDimensions.forEach(d => teamHtml += `<p><span>[${d.name}]</span>：${d.description}</p>`);
+            document.getElementById('team-desc-box').innerHTML = teamHtml;
+        }
+
+        function renderAnalysisPage(type) {
+            const stats = calculateStats(type);
+            const tableId = type === 'self' ? 'self-stats-table' : 'team-stats-table';
+            const compassId = type === 'self' ? 'avg-self-compass' : 'avg-team-compass';
+            const feedbackId = type === 'self' ? 'self-auto-feedback' : 'team-auto-feedback';
+
+            const tbody = document.querySelector(`#${tableId} tbody`);
+            tbody.innerHTML = '';
+            stats.forEach(s => {
+                tbody.innerHTML += `<tr>                     <td style="color:${s.color}; font-weight:bold;">${s.name}</td>                     <td class="highlight-avg">${s.avg}</td>                     <td class="highlight-max">${s.maxStr}</td>                     <td class="highlight-min">${s.minStr}</td>                 </tr>`;
+            });
+
+            const container = document.getElementById(compassId);
+            container.innerHTML = '';
+            const avgData = stats.map((s, index) => { return { id: `avg_${index}`, name: s.name, score: s.avg, color: s.color }; });
+            renderCompassSVG(container, avgData, type, 'avg');
+
+            document.getElementById(feedbackId).innerHTML = generateFeedback(stats, type);
+        }
+
+        function renderReviewersList() {
+            const container = document.getElementById('reviewers-list');
+            container.innerHTML = '';
+            reviewers.forEach(member => {
+                const card = document.createElement('div'); card.classList.add('member-card');
+                card.innerHTML = `                    <div class="card-top-bar"><span class="card-info-text">${currentDateString} AI火种车复盘</span></div>                     <div class="member-header">                         <span style="color:var(--neon-blue); font-size:1.2em; font-weight:bold; margin-right:10px;">志愿者：</span>                         <input type="text" class="nickname-input" value="${member.nickname}" oninput="updateReviewerName(${member.id}, this.value)">                     </div>                     <div class="compass-pair-container" id="pair-${member.id}"></div>                `;
+                container.appendChild(card);
+
+                const pairDiv = document.getElementById(`pair-${member.id}`);
+                const selfWrapper = document.createElement('div'); selfWrapper.classList.add('compass-wrapper');
+                selfWrapper.innerHTML = `<h3 class="title-self">💡 自己打分</h3><div id="comp-${member.id}-self" class="compass-container self-compass"></div>`;
+                pairDiv.appendChild(selfWrapper);
+                renderCompassSVG(document.getElementById(`comp-${member.id}-self`), member.selfData, 'self', member.id);
+
+                const teamWrapper = document.createElement('div'); teamWrapper.classList.add('compass-wrapper');
+                teamWrapper.innerHTML = `<h3 class="title-team">🧭 团队观感</h3><div id="comp-${member.id}-team" class="compass-container team-compass"></div>`;
+                pairDiv.appendChild(teamWrapper);
+                renderCompassSVG(document.getElementById(`comp-${member.id}-team`), member.teamData, 'team', member.id);
+            });
+        }
+
+        function updateReviewerName(id, newName) { reviewers[id].nickname = newName; }
+
+        function polarToCartesian(centerX, centerY, radius, angleInDegrees) {
+            const angleInRadians = (angleInDegrees - 90) * Math.PI / 180.0;
+            return { x: centerX + (radius * Math.cos(angleInRadians)), y: centerY + (radius * Math.sin(angleInRadians)) };
+        }
+        function describeArc(x, y, radius, startAngle, endAngle) {
+            const start = polarToCartesian(x, y, radius, endAngle);
+            const end = polarToCartesian(x, y, radius, startAngle);
+            const largeArcFlag = endAngle - startAngle <= 180 ? "0" : "1";
+            return ["M", x, y, "L", start.x, start.y, "A", radius, radius, 0, largeArcFlag, 0, end.x, end.y, "Z"].join(" ");
+        }
+
+        function renderCompassSVG(container, data, type, memberId) {
+            const angleStep = 360 / data.length;
+            const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            svg.classList.add('compass-svg'); svg.setAttribute('viewBox', `0 0 ${COMPASS_SIZE} ${COMPASS_SIZE}`);
+            container.appendChild(svg);
+
+            data.forEach((dim, dimIndex) => {
+                const startAngle = dimIndex * angleStep; const endAngle = (dimIndex + 1) * angleStep;
+                const pathData = describeArc(CENTER, CENTER, RADIUS, startAngle, endAngle);
+
+                const basePath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                basePath.setAttribute('d', pathData); basePath.classList.add('sector-base');
+
+                const fillPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                fillPath.setAttribute('d', pathData); fillPath.setAttribute('fill', dim.color); fillPath.classList.add('sector-fill');
+
+                if (memberId === 'avg') {
+                    fillPath.style.transform = `scale(${(dim.score / 10) * 0.9 + 0.1})`;
+                } else {
+                    fillPath.id = `fill-${memberId}-${type}-${dim.id}`;
+                    fillPath.style.transform = `scale(${(dim.score / 10) * 0.9 + 0.1})`;
+                    basePath.addEventListener('click', () => openScoreModal(memberId, type, dim.id));
+                }
+
+                svg.appendChild(fillPath); svg.appendChild(basePath);
+
+                const midAngle = startAngle + angleStep / 2;
+                const coords = polarToCartesian(CENTER, CENTER, LABEL_DISTANCE, midAngle);
+                const labelElement = document.createElement('div'); labelElement.classList.add('sector-label');
+                labelElement.style.left = `${coords.x}px`; labelElement.style.top = `${coords.y}px`; labelElement.style.transform = 'translate(-50%, -50%)';
+
+                const scoreHTML = memberId === 'avg'
+                    ? `<span class="score-display" style="background:transparent; border:1px solid ${dim.color}; color:${dim.color}">${dim.score}</span>`
+                    : `<span class="score-display" id="score-${memberId}-${type}-${dim.id}" style="display:${dim.score>0?'block':'none'}">${dim.score}</span>`;
+
+                labelElement.innerHTML = `<span>${dim.name.substring(0,4)}</span>${scoreHTML}`;
+                container.appendChild(labelElement);
+            });
+
+            for (let i = 0; i < data.length; i++) {
+                const divider = document.createElement('div'); divider.classList.add('divider-line');
+                divider.style.transform = `rotate(${i * angleStep}deg)`; container.appendChild(divider);
+            }
+            const centerCircle = document.createElement('div'); centerCircle.classList.add('center-circle');
+            container.appendChild(centerCircle);
+        }
+
+        function openScoreModal(memberId, type, dimId) {
+            currentReviewerIndex = memberId; currentCompassType = type; currentDimensionId = dimId;
+            const data = type === 'self' ? reviewers[memberId].selfData : reviewers[memberId].teamData;
+            const dim = data.find(d => d.id === dimId);
+            document.getElementById('modalTitle').innerText = dim.name;
+            document.getElementById('modalDescription').innerText = dim.description;
+            document.getElementById('scoreRange').value = dim.score;
+            document.getElementById('scoreValue').innerText = dim.score;
+            document.getElementById('scoreRange').oninput = e => document.getElementById('scoreValue').innerText = e.target.value;
+            document.getElementById('score-modal').classList.add('visible');
+        }
+
+        function submitScore() {
+            const score = parseInt(document.getElementById('scoreRange').value);
+            const member = reviewers[currentReviewerIndex];
+            const data = currentCompassType === 'self' ? member.selfData : member.teamData;
+            const dim = data.find(d => d.id === currentDimensionId);
+            dim.score = score;
+
+            document.getElementById(`fill-${member.id}-${currentCompassType}-${dim.id}`).style.transform = `scale(${(score / 10) * 0.9 + 0.1})`;
+            const scoreDisplay = document.getElementById(`score-${member.id}-${currentCompassType}-${dim.id}`);
+            scoreDisplay.innerText = score; scoreDisplay.style.display = 'block';
+
+            document.getElementById('score-modal').classList.remove('visible');
+        }
+
+        // ================= 新增：一键复制功能 =================
+        function copyActionItems() {
+            const textToCopy = document.getElementById('action-items-text').value;
+            if (!textToCopy.trim()) {
+                alert("还没有填写行动事项哦！");
+                return;
+            }
+
+            // 自动拼接上当天日期的抬头
+            const fullText = `【${currentDateString} AI火种车复盘明日行动项】\n\n${textToCopy}`;
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(fullText).then(() => {
+                    alert("✅ 复制成功！快去发给志愿者们吧！");
+                }).catch(err => {
+                    alert("复制失败，请手动框选复制。");
+                });
+            } else {
+                const textArea = document.createElement("textarea");
+                textArea.value = fullText;
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    alert("✅ 复制成功！快去发给志愿者们吧！");
+                } catch (err) {
+                    alert("复制失败，请手动框选复制。");
+                }
+                document.body.removeChild(textArea);
+            }
+        }
+
+        // ================= 飞书多维表格上传功能 =================
+        // 获取飞书访问令牌
+        async function getFeishuAccessToken() {
+            if (accessToken && Date.now() < tokenExpireTime) {
+                return accessToken;
+            }
+
+            try {
+                const response = await fetch('https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        app_id: FEISHU_CONFIG.appId,
+                        app_secret: FEISHU_CONFIG.appSecret
+                    })
+                });
+
+                const data = await response.json();
+                if (data.code === 0) {
+                    accessToken = data.tenant_access_token;
+                    tokenExpireTime = Date.now() + (data.expire * 1000 - 60000); // 提前1分钟过期
+                    return accessToken;
+                } else {
+                    throw new Error(`获取访问令牌失败: ${data.msg}`);
+                }
+            } catch (error) {
+                console.error('获取飞书访问令牌失败:', error);
+                throw error;
+            }
+        }
+
+        // 上传数据到飞书多维表格
+        async function uploadToFeishuBitable() {
+            try {
+                const token = await getFeishuAccessToken();
+                
+                // 准备上传数据
+                const selfRecords = []; // 个人维度数据
+                const teamRecords = []; // 团队维度数据
+                
+                reviewers.forEach(reviewer => {
+                    // 个人维度数据
+                    reviewer.selfData.forEach(dim => {
+                        selfRecords.push({
+                            fields: {
+                                '日期': currentDateString,
+                                '姓名': reviewer.nickname,
+                                '维度类型': '个人维度',
+                                '维度名称': dim.name,
+                                '维度ID': dim.id,
+                                '分数': dim.score,
+                                '维度描述': dim.description
+                            }
+                        });
+                    });
+                    
+                    // 团队维度数据
+                    reviewer.teamData.forEach(dim => {
+                        teamRecords.push({
+                            fields: {
+                                '日期': currentDateString,
+                                '姓名': reviewer.nickname,
+                                '维度类型': '团队维度',
+                                '维度名称': dim.name,
+                                '维度ID': dim.id,
+                                '分数': dim.score,
+                                '维度描述': dim.description
+                            }
+                        });
+                    });
+                });
+
+                // 分批次上传，每批最多100条
+                const batchSize = 100;
+                
+                // 上传个人维度数据
+                if (selfRecords.length > 0) {
+                    for (let i = 0; i < selfRecords.length; i += batchSize) {
+                        const batch = selfRecords.slice(i, i + batchSize);
+                        
+                        const response = await fetch(`https://open.feishu.cn/open-apis/bitable/v1/apps/${FEISHU_CONFIG.appId}/tables/${FEISHU_CONFIG.tables.self.tableId}/records/batch_create`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${token}`
+                            },
+                            body: JSON.stringify({
+                                records: batch
+                            })
+                        });
+
+                        const data = await response.json();
+                        if (data.code !== 0) {
+                            throw new Error(`上传个人维度数据失败: ${data.msg}`);
+                        }
+                    }
+                }
+                
+                // 上传团队维度数据
+                if (teamRecords.length > 0) {
+                    for (let i = 0; i < teamRecords.length; i += batchSize) {
+                        const batch = teamRecords.slice(i, i + batchSize);
+                        
+                        const response = await fetch(`https://open.feishu.cn/open-apis/bitable/v1/apps/${FEISHU_CONFIG.appId}/tables/${FEISHU_CONFIG.tables.team.tableId}/records/batch_create`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${token}`
+                            },
+                            body: JSON.stringify({
+                                records: batch
+                            })
+                        });
+
+                        const data = await response.json();
+                        if (data.code !== 0) {
+                            throw new Error(`上传团队维度数据失败: ${data.msg}`);
+                        }
+                    }
+                }
+
+                alert('✅ 数据已成功上传到飞书多维表格！');
+            } catch (error) {
+                console.error('上传到飞书多维表格失败:', error);
+                if (error.message.includes('Failed to fetch')) {
+                    alert('❌ 上传失败: 跨域请求被浏览器阻止。请使用本地服务器或修改浏览器安全设置。\n\n解决方案：\n1. 使用VS Code的Live Server插件打开文件\n2. 或使用浏览器的安全设置（临时解决方案）');
+                } else {
+                    alert(`❌ 上传失败: ${error.message}`);
+                }
+            }
+        }
+
+        // 添加上传按钮到导航栏
+        function addUploadButton() {
+            const navTabs = document.querySelector('.nav-tabs');
+            const uploadButton = document.createElement('button');
+            uploadButton.className = 'nav-tab';
+            uploadButton.innerText = '5. 上传到多维表格';
+            uploadButton.onclick = function() {
+                uploadToFeishuBitable();
+            };
+            navTabs.appendChild(uploadButton);
+        }
+    </script>
+</body>
+</html>
